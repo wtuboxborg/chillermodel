@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>制冷站三维可视化 · Three.js 重建</title>
+<link rel="stylesheet" href="./css/style.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <aside id="left">
+    <section class="panel controls-panel">
+      <div class="panel-head"><span>视角与全局控制</span></div>
+      <label class="field-label">视角</label>
+      <div class="view-btns">
+        <button class="view-btn active" data-view="normal">常规</button>
+        <button class="view-btn" data-view="top">俯视</button>
+      </div>
+      <div class="global-btns">
+        <button class="btn" data-global="running">全部运行</button>
+        <button class="btn" data-global="stopped">全部停止</button>
+        <button class="btn warn" data-global="fault">模拟故障</button>
+        <button class="btn ghost" id="btnReset">重置</button>
+      </div>
+      <div class="check-row">
+        <label class="chk"><input type="checkbox" id="chkLabels" checked /> 标注</label>
+        <label class="chk"><input type="checkbox" id="chkSpin" checked /> 设备动画</label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><span>设备总览</span><span class="badge" id="devCount">--</span></div>
+      <div class="legend" id="legend"></div>
+      <div class="filter-row">
+        <button class="tab active" data-filter="all">全部</button>
+        <button class="tab" data-filter="chiller">主机</button>
+        <button class="tab" data-filter="pump">水泵</button>
+        <button class="tab" data-filter="tower">水塔</button>
+        <button class="tab" data-filter="valve">阀门</button>
+      </div>
+      <div id="deviceList" class="device-list"></div>
+    </section>
+  </aside>
+
+  <main id="viewport">
+    <div id="canvasHost"></div>
+    <div id="labels"></div>
+    <div id="meters"></div>
+    <div id="loading" class="loading"><div class="spinner"></div><div>正在加载三维模型…</div></div>
+    <div class="hint">左键旋转 · 右键平移 · 滚轮缩放 · 点击设备查看详情</div>
+  </main>
+
+  <aside id="right">
+    <section class="panel" id="detailPanel">
+      <div class="panel-head"><span>设备详情</span><span class="badge" id="detailType">--</span></div>
+      <div id="detailEmpty" class="empty">点击模型或左侧列表选择设备</div>
+      <div id="detailBody" style="display:none">
+        <div class="dev-title">
+          <div>
+            <div class="dev-name" id="detailName">--</div>
+            <div class="dev-id" id="detailId">--</div>
+          </div>
+          <span class="status-chip" id="detailStatus">运行</span>
+        </div>
+
+        <div class="field">
+          <label>运行状态</label>
+          <div class="state-btns">
+            <button class="state-btn active" data-state="running">运行</button>
+            <button class="state-btn" data-state="stopped">停止</button>
+            <button class="state-btn" data-state="fault">故障</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label><span id="valueLabel">负荷</span> <b id="detailValue">0</b><span id="detailUnit">%</span></label>
+          <input type="range" id="valueSlider" min="0" max="100" step="1" value="0" />
+          <div class="range-ticks"><span>0</span><span id="rangeMid">50</span><span id="rangeMax">100</span></div>
+        </div>
+
+        <div class="field readonly">
+          <label>数据接口快照</label>
+          <pre id="apiSnapshot"></pre>
+        </div>
+        <div class="field">
+          <button class="btn ghost full" id="btnFocus">聚焦此设备</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel api-panel">
+      <div class="panel-head"><span>外部数据接入</span></div>
+      <p class="api-desc">控制台可直接调用 <code>RS.setDeviceState()</code> / <code>RS.setMeterValue()</code>，或触发自定义事件。</p>
+      <pre class="api-code">RS.setDevice('CH-01', {state:'running', value:78});
+RS.setDeviceValue('CHWP-01', 45.5);
+RS.setDeviceState('CHV-01', 'open');  // 阀门仅 open / closed
+RS.setMeter('CHWS-M', {temp:7.5, pressure:3.6, flow:512}); // 压力 Bar
+RS.setMeterValue('CWS-M', 'flow', 640);  // m³/h
+RS.setBypassOpening(60);   // 压差旁通阀开度 %
+RS.getBypass();  RS.getMeters();</pre>
+    </section>
+  </aside>
+</div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
