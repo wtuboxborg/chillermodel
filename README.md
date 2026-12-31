@@ -1,17 +1,27 @@
 # 制冷站三维可视化模型（chillermodel）
 
-基于 Blender `.blend` 场景解析并用 Three.js 重建的制冷站三维可视化网页，5 台主机已替换为约克螺杆式冷水机组模型，支持设备状态、投入量、总管仪表、支管流量、压差旁通阀与 RS 数据接口。
+基于 `mrdoob/three.js` 的制冷机房三维可视化项目，包含 **SketchUp 导出的 GLB 原模型加载版**（当前默认）与 **Blender 场景重建版**（保留，含 `window.RS` 完整设备数据接口）。
 
 ## 在线浏览
-打开 GitHub Pages 网址（仓库 Settings → Pages 中查看，账号主页为 `https://wtuboxborg.github.io/chillermodel/`），或直接打开本仓库的 `index.html`。
+- **当前默认（GLB 版）**：GitHub Pages `https://wtuboxborg.github.io/chillermodel/`（仓库 Settings → Pages 中查看）
+- 本地运行：双击根目录 `start.bat`，访问 <http://127.0.0.1:8765/index.html>
+  > 浏览器禁止 `file://` 下 ES Module 与 GLB 读取，需通过本地 HTTP 服务或 GitHub Pages 打开。
+- **旧版离线单文件**：`legacy/index.html`（13.3 MB，双击即可离线打开，含 `window.RS` 35 台设备接口）
 
 ## 目录结构
-- `index.html` — 离线单文件版（13.3 MB，内联全部几何、材质与 Three.js，双击即可离线打开）
-- `使用说明.md` — 功能说明、接口文档与模型参数
-- `web/` — 源码与资源（js/main.js、css/style.css、assets/geometry.bin、assets/scene.json、vendor/three）
+- `index.html` — 当前默认入口，基于 Three.js r160 `GLTFLoader` 加载 GLB
+- `models/chiller-room-kaihang.glb` — 草图大师导出的制冷机房凯航模型终版（24.8 MB，glTF 2.0）
+- `web/js/glb-viewer.js` — GLB 加载、取景、拾取、节点检索与 `window.RS_GLB` 接口
+- `web/vendor/three/` — 本地 Three.js r160 核心、`OrbitControls`、`GLTFLoader`（离线可用）
+- `web/vendor/utils/` — `BufferGeometryUtils`、`RoomEnvironment`
+- `web/css/` — 页面样式
+- `legacy/index.html` — 旧版离线单文件（3D 重建版，35 台设备）
+- `web/`（旧版源码）与 `使用说明.md` — 旧版 Blender 重建模型、设备清单与 `window.RS` 接口文档
+- `GLB使用说明.md` — 新版 GLB 查看器使用与数据绑定说明
 
-## 主要特性
-- 35 台设备：5 台约克主机、7 台冷冻水泵、7 台冷却水泵、8 台冷却塔、8 个阀门，5 色管路
-- 运行 / 停止 / 故障状态与设备动画，常规 / 俯视视角切换，高分屏适配
-- 总管温压流仪表、主机冷冻供水支管流量标签、压差旁通阀 BPV-01
-- 全局数据接口 `window.RS`（详见 `使用说明.md`）
+## 新版主要特性
+- 使用 `mrdoob/three.js` 官方 `GLTFLoader` 直接加载 GLB，无需格式转换
+- 自动按包围盒取景、常规 / 俯视切换、网格、线框、环境光反射、自动旋转
+- 点击构件高亮并显示材质、三角面、包围尺寸、世界坐标；支持按节点名搜索与聚焦
+- 外部接口 `window.RS_GLB`：按节点名改色 / 还原，用于对接实时运行数据
+- 已移除 r160 不支持的 `KHR_materials_pbrSpecularGlossiness` 扩展（材质原有 `pbrMetallicRoughness` 参数完全一致，无损）

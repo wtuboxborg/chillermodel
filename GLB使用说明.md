@@ -1,0 +1,58 @@
+# 制冷机房凯航模型 · GLB 加载版使用说明
+
+## 1. 模型来源与处理方式
+- 源文件：`制冷机房凯航模型终版【凯航】.glb`（草图大师 / SketchUp 导出，SimLab GLTF 生成器，glTF 2.0，24.85 MB）
+- 仓库文件：`models/chiller-room-kaihang.glb`（仅无损移除 68 个材质上 Three.js r160 不支持的 `KHR_materials_pbrSpecularGlossiness` 扩展；每个材质均保留等价的 `pbrMetallicRoughness` 颜色与贴图，外观不变）
+- 模型规模：3346 个节点、1518 个网格、68 个材质、16 张纹理
+
+## 2. 运行方式
+1. **GitHub Pages**：打开 `https://wtuboxborg.github.io/chillermodel/`
+2. **本地**：双击根目录 `start.bat`，浏览器访问 `http://127.0.0.1:8765/index.html`
+   > 不能直接双击 `index.html`：`file://` 协议下浏览器会拦截 ES Module 与 GLB 加载。
+
+## 3. 页面功能
+| 功能 | 说明 |
+|---|---|
+| 常规 / 俯视 | 按模型包围盒自动取景 |
+| 重置视角 | 回到常规视角 |
+| 线框 / 网格 / 环境光 / 自动旋转 | 显示与光照控制 |
+| 节点搜索 | 按名称筛选模型节点（如「冷却」「冷冻」「组件」），点击列表项聚焦 |
+| 点击拾取 | 显示构件名称、层级路径、材质、三角面数、包围尺寸、中心坐标 |
+| 高亮 | 用蓝色包围盒标出选中构件；支持单构件改色 |
+
+## 4. 外部数据接口 `window.RS_GLB`
+
+```js
+// 等待模型就绪
+RS_GLB.on('ready', stats => console.log('模型已加载', stats));
+
+// 查询
+RS_GLB.getStats();
+RS_GLB.findByName('冷却');          // 返回匹配节点名数组
+RS_GLB.findByNameExact('组件#10');  // 返回 THREE.Object3D
+RS_GLB.getSelected();
+
+// 聚焦与高亮
+RS_GLB.focusByName('组件#10');
+RS_GLB.highlightByName('组件#10');
+
+// 按节点名绑定运行状态（克隆材质，不影响其他共享该材质的构件）
+RS_GLB.setNodeColor('组件#10', '#19a974'); // 运行：绿
+RS_GLB.setNodeColor('组件#10', '#e5484d'); // 故障：红
+RS_GLB.setNodeColor('组件#10', '#8a97a6'); // 停止：灰
+RS_GLB.setNodeColor('组件#10', null);      // 还原原材质
+
+// 视角与事件
+RS_GLB.setView('top');
+RS_GLB.setWireframe(true);
+RS_GLB.on('select', d => console.log(d.name, d.tris));
+```
+
+对接 KEPServerEX / WinCC 时，把 OPC UA 变量标签与草图大师组件名做映射，WebSocket 收到数据后调用 `RS_GLB.setNodeColor(name, color)` 即可实现设备状态联动。
+
+## 5. 旧版保留
+- `legacy/index.html`：原离线单文件版（13.3 MB），双击离线可用，含 `window.RS` 的 35 台设备、总管仪表、支管流量、压差旁通阀等完整接口
+- `web/` + `使用说明.md`：原 Blender 重建版源码与说明
+
+## 6. 版本与来源
+- Three.js r160（`mrdoob/three.js`）：`three.module.js`、`OrbitControls.js`、`GLTFLoader.js`、`BufferGeometryUtils.js`、`RoomEnvironment.js` 均已本地化于 `web/vendor/`，离线可用
