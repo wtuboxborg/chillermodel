@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/DRACOLoader.js';
 import { RoomEnvironment } from '../vendor/utils/RoomEnvironment.js';
 
 const MODEL_URL = './models/chiller-room-kaihang.glb';
@@ -333,7 +334,12 @@ manager.onProgress = (_url, loaded, total) => {
     $('loadingText').textContent = '正在加载 GLB 三维模型…';
   }
 };
+const loadStart = performance.now();
 const loader = new GLTFLoader(manager);
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('./web/vendor/draco/gltf/');
+dracoLoader.setDecoderConfig({ type: 'wasm' });
+loader.setDRACOLoader(dracoLoader);
 loader.load(
   MODEL_URL,
   (gltf) => {
@@ -381,14 +387,15 @@ loader.load(
     $('statMats').textContent = mats.size;
     $('statTex').textContent = tex.size;
     $('statDim').textContent = `${size.x.toFixed(1)}×${size.y.toFixed(1)}×${size.z.toFixed(1)}`;
-    $('statSize').textContent = '24.8 MB';
+    const elapsed = ((performance.now() - loadStart) / 1000).toFixed(2);
+    $('statSize').textContent = '2.69 MB · ' + elapsed + 's';
     renderNodeList();
     fitView('normal');
 
     $('loading').style.display = 'none';
     window.RS_GLB.ready = true;
     emit('ready', stats);
-    console.info('[RS_GLB] 模型加载完成', stats);
+    console.info('[RS_GLB] 模型加载完成，耗时 ' + elapsed + ' s', stats);
   },
   (xhr) => {
     if (xhr.lengthComputable) {

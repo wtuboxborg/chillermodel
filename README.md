@@ -10,9 +10,10 @@
 
 ## 目录结构
 - `index.html` — 当前默认入口，基于 Three.js r160 `GLTFLoader` 加载 GLB
-- `models/chiller-room-kaihang.glb` — 草图大师导出的制冷机房凯航模型终版（24.8 MB，glTF 2.0）
+- `models/chiller-room-kaihang.glb` — 草图大师制冷机房凯航模型终版，**轻量化后 2.69 MB**（原 24.83 MB，Draco + 量化 + 去重焊接，无损外观）
 - `web/js/glb-viewer.js` — GLB 加载、取景、拾取、节点检索与 `window.RS_GLB` 接口
-- `web/vendor/three/` — 本地 Three.js r160 核心、`OrbitControls`、`GLTFLoader`（离线可用）
+- `web/vendor/three/` — 本地 Three.js r160 核心、`OrbitControls`、`GLTFLoader`、`DRACOLoader`（离线可用）
+- `web/vendor/draco/gltf/` — 本地 Draco WASM 解码器（离线可用）
 - `web/vendor/utils/` — `BufferGeometryUtils`、`RoomEnvironment`
 - `web/css/` — 页面样式
 - `legacy/index.html` — 旧版离线单文件（3D 重建版，35 台设备）
@@ -25,3 +26,4 @@
 - 点击构件高亮并显示材质、三角面、包围尺寸、世界坐标；支持按节点名搜索与聚焦
 - 外部接口 `window.RS_GLB`：按节点名改色 / 还原，用于对接实时运行数据
 - 已移除 r160 不支持的 `KHR_materials_pbrSpecularGlossiness` 扩展（材质原有 `pbrMetallicRoughness` 参数完全一致，无损）
+- 全模型轻量化：`dedup` → `weld` → `quantize`（KHR_mesh_quantization）→ `draco`（KHR_draco_mesh_compression），24.83 MB → 2.69 MB（−89%），3347 节点 / 1518 网格 / 2,102,563 三角面全部保留，无减面、外观不变

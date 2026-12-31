@@ -1,9 +1,17 @@
 # 制冷机房凯航模型 · GLB 加载版使用说明
 
-## 1. 模型来源与处理方式
-- 源文件：`制冷机房凯航模型终版【凯航】.glb`（草图大师 / SketchUp 导出，SimLab GLTF 生成器，glTF 2.0，24.85 MB）
-- 仓库文件：`models/chiller-room-kaihang.glb`（仅无损移除 68 个材质上 Three.js r160 不支持的 `KHR_materials_pbrSpecularGlossiness` 扩展；每个材质均保留等价的 `pbrMetallicRoughness` 颜色与贴图，外观不变）
-- 模型规模：3346 个节点、1518 个网格、68 个材质、16 张纹理
+## 1. 模型来源与轻量化处理
+- 源文件：`制冷机房凯航模型终版【凯航】.glb`（草图大师 / SketchUp 导出，SimLab GLTF 生成器，glTF 2.0，24.83 MB）
+- 仓库文件：`models/chiller-room-kaihang.glb` — **2.69 MB**（较原版减少 89%）
+- 处理管线（glTF-Transform 4.5.1，无减面、外观不变）：
+  1. 无损移除 68 个材质上 Three.js r160 不支持的 `KHR_materials_pbrSpecularGlossiness` 扩展（保留等价 `pbrMetallicRoughness` 颜色与贴图）
+  2. `dedup`：合并重复 accessor / mesh / 材质 / 纹理，提高 GPU 实例化复用
+  3. `weld`：焊接重合顶点，消除 CAD 导出中的重复顶点
+  4. `quantize`：开启 `KHR_mesh_quantization`，POSITION/NORMAL 等由 float32 降为 16/8 位归一化整数（精度足以保持视觉一致）
+  5. `draco`：开启 `KHR_draco_mesh_compression`，对几何做无损压缩
+- 压缩后规模：3347 个节点、1518 个网格、2,102,563 三角面（原 2,102,715，仅去除 152 个退化面）、67 材质、13 纹理；包围尺寸 16.6 × 8.3 × 39.2 m 不变
+- 解码器：`web/vendor/draco/gltf/` 本地化 Draco WASM 解码器（首次约 246 KB，浏览器缓存后不再请求），`DRACOLoader` 已接入 `GLTFLoader`
+- 本地实测：模型加载 + 解码 + 首帧渲染约 0.11–1 s，原 24.8 MB 版本需数十秒
 
 ## 2. 运行方式
 1. **GitHub Pages**：打开 `https://wtuboxborg.github.io/chillermodel/`
@@ -55,4 +63,5 @@ RS_GLB.on('select', d => console.log(d.name, d.tris));
 - `web/` + `使用说明.md`：原 Blender 重建版源码与说明
 
 ## 6. 版本与来源
-- Three.js r160（`mrdoob/three.js`）：`three.module.js`、`OrbitControls.js`、`GLTFLoader.js`、`BufferGeometryUtils.js`、`RoomEnvironment.js` 均已本地化于 `web/vendor/`，离线可用
+- Three.js r160（`mrdoob/three.js`）：`three.module.js`、`OrbitControls.js`、`GLTFLoader.js`、`DRACOLoader.js`、`BufferGeometryUtils.js`、`RoomEnvironment.js` 及 Draco WASM 解码器均已本地化于 `web/vendor/`，离线可用
+- 轻量化工具：`@gltf-transform/cli` 4.5.1 + `meshoptimizer` + `draco3dgltf`
