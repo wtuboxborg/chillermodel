@@ -327,7 +327,7 @@ const STATUS_SYNONYMS = {
 };
 let statusClock = null;
 const statusHalos = new Map(); // 设备名 -> { group, soft, outer, inner, status, r }
-// 大型设备（主机 / 冷却塔）体积大，双环 + 柔光过于庞大，仅显示贴底座的小色环
+// 大型设备（主机 / 冷却塔）体积大，双环柔光半径缩小为标准尺寸的 2/3
 const SMALL_HALO_DEVICES = new Set(['冷水机组1', '冷水机组2', '冷却塔1', '冷却塔2']);
 
 // 向下射线探测设备周边地面高度（返回 null 表示未探测到，沿用包围盒底部）
@@ -403,30 +403,16 @@ function buildStatusHalo(name, status) {
   disposeStatusHalo(name);
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
-  const r = Math.max(size.x, size.z) * 0.75;
+  let r = Math.max(size.x, size.z) * 0.75;
+  if (SMALL_HALO_DEVICES.has(name)) r *= 2 / 3; // 主机/冷却塔双环半径缩小为原来的 2/3
   // 光环高度：默认取设备包围盒底部；若设备基础低于室内地坪（如冷冻水泵，包围盒含地面以下部分），
   // 则向下探测设备周边地面高度，把光环抬升到地面上
   let y = box.min.y + 0.04;
   const groundY = detectGroundY(box, center, r);
   if (groundY !== null && groundY > box.min.y + 0.05) y = groundY + 0.04;
   const hex = STATUS_COLORS[status];
-  const smallOnly = SMALL_HALO_DEVICES.has(name); // 大型设备（主机/冷却塔）仅显示小环
 
   const group = new THREE.Group();
-  if (smallOnly) {
-    // 仅一个贴底座的小色环（随状态绿/红），普通混合保证在明亮地面上颜色可辨
-    const inner = new THREE.Mesh(
-      new THREE.RingGeometry(r * 0.72, r * 0.82, 96),
-      new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
-    );
-    inner.rotation.x = -Math.PI / 2;
-    inner.position.set(center.x, y + 0.01, center.z);
-    inner.renderOrder = 11;
-    group.add(inner);
-    scene.add(group);
-    statusHalos.set(name, { group, soft: null, outer: null, inner, status, r, smallOnly: true });
-    return true;
-  }
   const soft = new THREE.Mesh(
     new THREE.PlaneGeometry(r * 4.4, r * 4.4),
     new THREE.MeshBasicMaterial({ map: statusTexture(hex), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
@@ -461,13 +447,7 @@ function updateStatusHalos(t) {
       const p = 0.62 + 0.38 * Math.sin(t * 2.0 - 1.4);
       if (h.soft) { h.soft.scale.setScalar(1 + 0.14 * p); h.soft.material.opacity = 0.4 + 0.5 * p; }
       if (h.outer) h.outer.material.opacity = 0.4 + 0.5 * p;
-      if (h.smallOnly) {
-        // 小环呼吸：亮度 + 轻微缩放
-        h.inner.material.opacity = 0.45 + 0.5 * p;
-        h.inner.scale.setScalar(1 + 0.06 * p);
-      } else {
-        h.inner.material.opacity = 0.3 + 0.4 * p;
-      }
+      h.inner.material.opacity = 0.3 + 0.4 * p;
     } else {
       // 运行：常亮，内环缓慢旋转
       h.inner.rotation.z = t * 0.6;
