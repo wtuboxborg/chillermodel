@@ -2,14 +2,16 @@
 
 ## 1. 模型来源与轻量化处理
 - 源文件：`制冷机房凯航模型终版【三维动态】.glb`（草图大师 / SketchUp 导出，SimLab GLTF 生成器，glTF 2.0，25.98 MB；已替代原「终版【凯航】」模型）
-- 仓库文件：`models/chiller-room-kaihang.glb` — **2.81 MB（2,807,408 字节）**（较源文件减少 89%，含全模型唯一化命名）
-- 处理管线（glTF-Transform 4.5.1，无减面、外观不变）：
+- 仓库文件：`models/chiller-room-kaihang.glb` — **2.35 MB（2,354,124 字节）**（较源文件减少 91%，含全模型唯一化命名与设备配色）
+- 传输加速文件：`models/chiller-room-kaihang.glb.gz` — **1.31 MB（1,312,758 字节）**，网页优先下载 gzip 版本，浏览器端用 `DecompressionStream` 解压后交给 `GLTFLoader`；不支持时自动回退 `.glb`
+- 处理管线（glTF-Transform 4.5.1 + meshoptimizer）：
   1. 无损移除 69 个材质上 Three.js r160 不支持的 `KHR_materials_pbrSpecularGlossiness` 扩展（保留等价 `pbrMetallicRoughness` 颜色与贴图）
-  2. `dedup`：合并重复 accessor / mesh / 材质 / 纹理，提高 GPU 实例化复用
-  3. `weld`：焊接重合顶点，消除 CAD 导出中的重复顶点
-  4. `quantize`：开启 `KHR_mesh_quantization`，POSITION/NORMAL 等由 float32 降为 16/8 位归一化整数（精度足以保持视觉一致）
-  5. `draco`：开启 `KHR_draco_mesh_compression`，对几何做无损压缩
-- 压缩后规模：3349 个节点（Three.js 计 3350）、1518 个网格、2,101,270 三角面、58 材质、12 纹理；包围尺寸 18.5 × 8.3 × 41.7 m
+  2. `dedup` + `weld`：合并重复资源、焊接重合顶点，消除 CAD 导出中的重复顶点
+  3. `simplify`（ratio 0.25，error 0.01）：对高密冷却塔填料、水泵壳体等做保形减面，渲染三角面 2,101,270 → 1,222,055（−42%），外观保持一致
+  4. 设备着色：按 10 台主设备克隆独立材质并做淡雅写实着色（保留纹理与水流色标），便于 MQTT 单设备改色
+  5. `dedup` + `draco`（`KHR_draco_mesh_compression`）：几何压缩，最终 2.35 MB；再 gzip 打包用于网页传输
+- 压缩后规模：3349 个节点（Three.js 计 3350）、1518 个网格、1,222,055 三角面、107 材质、12 纹理；包围尺寸 18.5 × 8.3 × 41.7 m
+- 设备配色（淡雅写实）：冷却塔 `#4C7E8C` 青灰、冷水机组 `#3C5E86` 钢蓝、冷却水泵 `#2F8C7A` 青绿、冷冻水泵 `#5B8FD1` 浅蓝；冷却/冷冻水管保留绿/蓝色标
 - 全模型节点唯一化命名：3349 个节点名称互不重复，主设备与部件采用「所属设备_原部件名_序号」层级命名，完整对照见 `设备节点命名映射.csv`
 - 解码器：`web/vendor/draco/gltf/` 本地化 Draco WASM 解码器（首次约 246 KB，浏览器缓存后不再请求），`DRACOLoader` 已接入 `GLTFLoader`
 - 本地实测：模型加载 + 解码 + 首帧渲染约 0.1–1 s，原 26 MB 版本需数十秒

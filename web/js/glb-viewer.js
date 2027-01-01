@@ -5,6 +5,7 @@ import { DRACOLoader } from 'three/addons/DRACOLoader.js';
 import { RoomEnvironment } from '../vendor/utils/RoomEnvironment.js';
 
 const MODEL_URL = './models/chiller-room-kaihang.glb';
+const MODEL_GZ_URL = './models/chiller-room-kaihang.glb.gz';
 const $ = (id) => document.getElementById(id);
 
 const host = $('canvasHost');
@@ -23,13 +24,13 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.07;
 controls.maxPolarAngle = Math.PI * 0.995;
 
-// 光照
-const hemi = new THREE.HemisphereLight(0xffffff, 0x8fa3b8, 1.8);
+// 光照（收敛强度，避免高光冲淡设备配色）
+const hemi = new THREE.HemisphereLight(0xffffff, 0x8fa3b8, 0.86);
 scene.add(hemi);
-const key = new THREE.DirectionalLight(0xffffff, 2.2);
+const key = new THREE.DirectionalLight(0xffffff, 1.72);
 key.position.set(40, 80, 50);
 scene.add(key);
-const fill = new THREE.DirectionalLight(0xcfe4ff, 0.9);
+const fill = new THREE.DirectionalLight(0xcfe4ff, 0.70);
 fill.position.set(-60, 40, -50);
 scene.add(fill);
 
@@ -39,6 +40,7 @@ try {
   const pmrem = new THREE.PMREMGenerator(renderer);
   envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTexture;
+  scene.environmentIntensity = 0.35;
   pmrem.dispose();
 } catch (e) {
   console.warn('环境贴图初始化失败，使用基础光照:', e);
@@ -324,95 +326,119 @@ window.RS_GLB = {
   ready: false
 };
 
-// 加载 GLB
-const manager = new THREE.LoadingManager();
-manager.onProgress = (_url, loaded, total) => {
-  if (total > 0) {
-    const pct = Math.round(loaded / total * 100);
-    $('progressBar').style.width = pct + '%';
-    $('loadingPct').textContent = pct + '%';
-    $('loadingText').textContent = '正在加载 GLB 三维模型…';
+// 加载 GLB：优先下载 gzip 压缩版（约 1.3MB），浏览器端解压后交给 GLTFLoader + Draco 解码
+function setProgress(pct, text) {
+  $('progressBar').style.width = Math.min(100, Math.max(0, pct)) + '%';
+  $('loadingPct').textContent = pct + '%';
+  if (text) $('loadingText').textContent = text;
+}
+
+async function fetchModelBuffer(url, isGzip) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
+  const total = Number(res.headers.get('content-length') || 0);
+  if (!isGzip || typeof DecompressionStream === 'undefined') {
+    const buf = await res.arrayBuffer();
+    setProgress(100, '正在解码三维模型…');
+    return { buffer: buf, bytes: buf.byteLength };
   }
-};
+  const reader = res.body.getReader();
+  const chunks = [];
+  let loaded = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.length;
+    if (total > 0) setProgress(Math.round(loaded / total * 100), '正在下载轻量化模型…');
+  }
+  const packed = new Uint8Array(loaded);
+  let offset = 0;
+  for (const c of chunks) { packed.set(c, offset); offset += c.length; }
+  const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const buffer = await new Response(stream).arrayBuffer();
+  setProgress(100, '正在解码三维模型…');
+  return { buffer, bytes: loaded };
+}
+
+async function loadModelBuffer() {
+  try {
+    return await fetchModelBuffer(MODEL_GZ_URL, true);
+  } catch (e) {
+    console.warn('gzip 模型不可用，回退到原始 GLB:', e);
+    return await fetchModelBuffer(MODEL_URL, false);
+  }
+}
+
 const loadStart = performance.now();
-const loader = new GLTFLoader(manager);
+const loader = new GLTFLoader();
 const dracoLoader = new DRACOLoader();
 dracoLoader.setDecoderPath('./web/vendor/draco/gltf/');
 dracoLoader.setDecoderConfig({ type: 'wasm' });
 loader.setDRACOLoader(dracoLoader);
-loader.load(
-  MODEL_URL,
-  (gltf) => {
-    model = gltf.scene;
-    model.updateMatrixWorld(true);
-    scene.add(model);
 
-    const box = new THREE.Box3().setFromObject(model);
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    grid = new THREE.GridHelper(Math.max(size.x, size.z) * 1.4, 40, 0xb9c6d4, 0xd7e0ea);
-    grid.position.set(center.x, box.min.y - 0.02, center.z);
-    grid.visible = $('chkGrid').checked;
-    scene.add(grid);
+function onModelLoaded(gltf, bytes) {
+  model = gltf.scene;
+  model.updateMatrixWorld(true);
+  scene.add(model);
 
-    let meshes = 0, tris = 0, nodeCount = 0;
-    const mats = new Set(), tex = new Set();
-    namedMeshes = [];
-    model.traverse((o) => {
-      nodeCount++;
-      if (o.name) namedMeshes.push(o);
-      if (o.isMesh) {
-        meshes++;
-        const g = o.geometry;
-        if (g) tris += g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0);
-        const ms = Array.isArray(o.material) ? o.material : [o.material];
-        ms.forEach((m) => {
-          if (!m) return;
-          mats.add(m);
-          for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) {
-            if (m[k]) tex.add(m[k]);
-          }
-        });
-      }
-    });
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  grid = new THREE.GridHelper(Math.max(size.x, size.z) * 1.4, 40, 0xb9c6d4, 0xd7e0ea);
+  grid.position.set(center.x, box.min.y - 0.02, center.z);
+  grid.visible = $('chkGrid').checked;
+  scene.add(grid);
 
-    stats = {
-      nodes: nodeCount, meshes, triangles: Math.round(tris),
-      materials: mats.size, textures: tex.size,
-      size: [size.x, size.y, size.z], center: [center.x, center.y, center.z]
-    };
-    $('statNodes').textContent = nodeCount.toLocaleString();
-    $('statMeshes').textContent = meshes.toLocaleString();
-    $('statTris').textContent = Math.round(tris).toLocaleString();
-    $('statMats').textContent = mats.size;
-    $('statTex').textContent = tex.size;
-    $('statDim').textContent = `${size.x.toFixed(1)}×${size.y.toFixed(1)}×${size.z.toFixed(1)}`;
-    const elapsed = ((performance.now() - loadStart) / 1000).toFixed(2);
-    fetch(MODEL_URL, { method: 'HEAD' })
-      .then((r) => Number(r.headers.get('content-length') || 0))
-      .then((bytes) => {
-        $('statSize').textContent = bytes ? (bytes / 1e6).toFixed(2) + ' MB · ' + elapsed + 's' : 'GLB · ' + elapsed + 's';
-      })
-      .catch(() => { $('statSize').textContent = 'GLB · ' + elapsed + 's'; });
-    renderNodeList();
-    fitView('normal');
-
-    $('loading').style.display = 'none';
-    window.RS_GLB.ready = true;
-    emit('ready', stats);
-    console.info('[RS_GLB] 模型加载完成，耗时 ' + elapsed + ' s', stats);
-  },
-  (xhr) => {
-    if (xhr.lengthComputable) {
-      const pct = Math.round(xhr.loaded / xhr.total * 100);
-      $('progressBar').style.width = pct + '%';
-      $('loadingPct').textContent = pct + '%';
+  let meshes = 0, tris = 0, nodeCount = 0;
+  const mats = new Set(), tex = new Set();
+  namedMeshes = [];
+  model.traverse((o) => {
+    nodeCount++;
+    if (o.name) namedMeshes.push(o);
+    if (o.isMesh) {
+      meshes++;
+      const g = o.geometry;
+      if (g) tris += g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0);
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      ms.forEach((m) => {
+        if (!m) return;
+        mats.add(m);
+        for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) {
+          if (m[k]) tex.add(m[k]);
+        }
+      });
     }
-  },
-  (err) => {
+  });
+
+  stats = {
+    nodes: nodeCount, meshes, triangles: Math.round(tris),
+    materials: mats.size, textures: tex.size,
+    size: [size.x, size.y, size.z], center: [center.x, center.y, center.z]
+  };
+  $('statNodes').textContent = nodeCount.toLocaleString();
+  $('statMeshes').textContent = meshes.toLocaleString();
+  $('statTris').textContent = Math.round(tris).toLocaleString();
+  $('statMats').textContent = mats.size;
+  $('statTex').textContent = tex.size;
+  $('statDim').textContent = `${size.x.toFixed(1)}×${size.y.toFixed(1)}×${size.z.toFixed(1)}`;
+  const elapsed = ((performance.now() - loadStart) / 1000).toFixed(2);
+  $('statSize').textContent = (bytes / 1e6).toFixed(2) + ' MB · ' + elapsed + 's';
+  renderNodeList();
+  fitView('normal');
+
+  $('loading').style.display = 'none';
+  window.RS_GLB.ready = true;
+  emit('ready', stats);
+  console.info('[RS_GLB] 模型加载完成，耗时 ' + elapsed + ' s', stats);
+}
+
+loadModelBuffer()
+  .then(({ buffer, bytes }) => new Promise((resolve, reject) => loader.parse(buffer, './', resolve, reject))
+    .then((gltf) => onModelLoaded(gltf, bytes)))
+  .catch((err) => {
     console.error(err);
     $('loading').style.display = 'none';
     $('errorBox').style.display = '';
     $('errorBox').textContent = '模型加载失败：' + (err?.message || err) + '。请通过本地 HTTP 服务或 GitHub Pages 打开（浏览器禁止 file:// 直接读取 GLB）。';
-  }
-);
+  });
