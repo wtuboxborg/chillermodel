@@ -10,8 +10,8 @@
 
 ## 目录结构
 - `index.html` — 当前默认入口，基于 Three.js r160 `GLTFLoader` 加载 GLB
-- `models/chiller-room-kaihang.glb` — 草图大师`制冷机房凯航模型终版【三维动态】`，**轻量化后 2.35 MB**（原 25.98 MB，减面 + 去重焊接 + 量化 + Draco + 设备着色；3349 节点唯一命名）
-- `models/chiller-room-kaihang.glb.gz` — GLB 的 gzip 传输版 **1.31 MB**（网页优先下载此文件并在浏览器端解压，加载更快；不支持时自动回退到 `.glb`）
+- `models/chiller-room-kaihang.glb` — 草图大师`制冷机房凯航模型终版【三维动态】`，**轻量化后 1.81 MB**（原 25.98 MB，两轮减面 + 去重焊接 + 量化 + Draco + 设备着色 + JSON 精度瘦身；3349 节点唯一命名）
+- `models/chiller-room-kaihang.glb.gz` — GLB 的 gzip 传输版 **1.02 MB**（网页优先下载此文件并在浏览器端解压，加载更快；不支持时自动回退到 `.glb`）
 - `web/js/glb-viewer.js` — GLB 加载、取景、拾取、节点检索与 `window.RS_GLB` 接口
 - `web/vendor/three/` — 本地 Three.js r160 核心、`OrbitControls`、`GLTFLoader`、`DRACOLoader`（离线可用）
 - `web/vendor/draco/gltf/` — 本地 Draco WASM 解码器（离线可用）
@@ -32,7 +32,8 @@
 - 设备配色（淡雅写实）：冷却塔青灰 `#4C7E8C`、冷水机组钢蓝 `#3C5E86`、冷却水泵青绿 `#2F8C7A`、冷冻水泵浅蓝 `#5B8FD1`，管线保留原有绿/蓝水流色标；颜色已烘焙进 GLB 材质，且按设备独立，便于后续 MQTT 状态改色
 - 设备状态光环：`RS_GLB.setDeviceStatus('设备名', 'running'|'fault'|null)` —— 运行时设备底部显示绿色常亮光环（内环缓慢旋转），故障时显示红色呼吸光环（缩放 + 亮度约 3 秒周期起伏）；双环柔光样式，自动贴合设备底座尺寸；主机与冷却塔仅显示贴底座的小色环，光环高度自动探测室内地坪（设备基础低于地坪时抬升至地面）
 - 状态测试按钮：左侧面板「状态测试」，一键为 10 台主设备（冷却塔/冷水机组/冷却水泵/冷冻水泵）随机分配运行（绿）/故障（红）光环便于演示，再次点击清除
-- 全模型轻量化：`dedup` → `weld` → `simplify`（ratio 0.25）→ 设备着色 → `dedup` → `draco`（KHR_draco_mesh_compression）+ gzip 传输，25.98 MB → 2.35 MB（−91%），传输仅 1.31 MB（−95%）；渲染三角面 2,101,270 → 1,222,055（−42%），3349 个唯一节点名与 1518 个网格实例全部保留
+- 全模型轻量化（两轮）：`dedup` → `weld` → `simplify`(0.25) → 设备着色 → `dedup` → `draco` → 二轮 `simplify`(0.15, error 0.02) → `draco`(encode-speed 0) → JSON 浮点精度瘦身（TRS/颜色 3 位小数）+ 大贴图降采样（1000→512px）+ gzip 传输；25.98 MB → 1.81 MB（−93%），传输仅 1.02 MB（−96%）；渲染三角面 2,101,270 → 988,910（−53%），3349 个唯一节点名与 1514 个网格实例全部保留
+- `web/vendor/three/three.module.js` 换用官方压缩版（1.33 MB → 0.67 MB），首屏脚本传输约减半
 
 ## 授权与许可
 **禁止商用，保留所有权利。** 本仓库仅限非商业用途的学习与研究使用，未经仓库所有者 `wtuboxborg` 事先书面许可，不得将模型、源码、文档及任何衍生作品用于任何商业目的。本许可的最终解释权归仓库所有者 `wtuboxborg` 所有。完整条款见 [LICENSE](./LICENSE)。
