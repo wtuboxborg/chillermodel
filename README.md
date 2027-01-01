@@ -10,7 +10,7 @@
 
 ## 目录结构
 - `index.html` — 当前默认入口，基于 Three.js r160 `GLTFLoader` 加载 GLB
-- `models/chiller-room-kaihang.glb` — 草图大师制冷机房凯航模型终版，**轻量化后 2.69 MB**（原 24.83 MB，Draco + 量化 + 去重焊接，无损外观）
+- `models/chiller-room-kaihang.glb` — 草图大师制冷机房凯航模型终版，**轻量化后 2.76 MB**（原 24.83 MB，Draco + 量化 + 去重焊接，无损外观；全模型 3346 节点唯一命名）
 - `web/js/glb-viewer.js` — GLB 加载、取景、拾取、节点检索与 `window.RS_GLB` 接口
 - `web/vendor/three/` — 本地 Three.js r160 核心、`OrbitControls`、`GLTFLoader`、`DRACOLoader`（离线可用）
 - `web/vendor/draco/gltf/` — 本地 Draco WASM 解码器（离线可用）
@@ -18,15 +18,17 @@
 - `web/css/` — 页面样式
 - `legacy/index.html` — 旧版离线单文件（3D 重建版，35 台设备）
 - `web/`（旧版源码）与 `使用说明.md` — 旧版 Blender 重建模型、设备清单与 `window.RS` 接口文档
-- `GLB使用说明.md` — 新版 GLB 查看器使用与数据绑定说明
+- `GLB使用说明.md` — 新版 GLB 查看器使用、设备唯一名称清单与数据绑定说明
+- `设备节点命名映射.csv` — 3346 个节点的「原名称 → 新名称 / 所属设备 / 层级路径」完整对照表
 
 ## 新版主要特性
 - 使用 `mrdoob/three.js` 官方 `GLTFLoader` 直接加载 GLB，无需格式转换
 - 自动按包围盒取景、常规 / 俯视切换、网格、线框、环境光反射、自动旋转
 - 点击构件高亮并显示材质、三角面、包围尺寸、世界坐标；支持按节点名搜索与聚焦
-- 外部接口 `window.RS_GLB`：按节点名改色 / 还原，用于对接实时运行数据
+- 外部接口 `window.RS_GLB`：按唯一设备名改色 / 还原，用于对接 MQTT / OPC UA 实时运行数据
+- 设备唯一命名：`冷却塔1`、`冷却塔2`、`冷水机组1`、`冷水机组2`、`冷却水泵1~3`、`冷冻水泵1~3`，以及全模型 3346 个节点零重名（详见 `GLB使用说明.md` 与 `设备节点命名映射.csv`）
 - 已移除 r160 不支持的 `KHR_materials_pbrSpecularGlossiness` 扩展（材质原有 `pbrMetallicRoughness` 参数完全一致，无损）
-- 全模型轻量化：`dedup` → `weld` → `quantize`（KHR_mesh_quantization）→ `draco`（KHR_draco_mesh_compression），24.83 MB → 2.69 MB（−89%），3347 节点 / 1518 网格 / 2,102,563 三角面全部保留，无减面、外观不变
+- 全模型轻量化：`dedup` → `weld` → `quantize`（KHR_mesh_quantization）→ `draco`（KHR_draco_mesh_compression），24.83 MB → 2.76 MB（−89%），3346 节点 / 1518 网格 / 2,102,563 三角面全部保留，无减面、外观不变
 
 ## 授权与许可
 **禁止商用，保留所有权利。** 本仓库仅限非商业用途的学习与研究使用，未经仓库所有者 `wtuboxborg` 事先书面许可，不得将模型、源码、文档及任何衍生作品用于任何商业目的。本许可的最终解释权归仓库所有者 `wtuboxborg` 所有。完整条款见 [LICENSE](./LICENSE)。

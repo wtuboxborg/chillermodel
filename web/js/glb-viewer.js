@@ -388,7 +388,12 @@ loader.load(
     $('statTex').textContent = tex.size;
     $('statDim').textContent = `${size.x.toFixed(1)}×${size.y.toFixed(1)}×${size.z.toFixed(1)}`;
     const elapsed = ((performance.now() - loadStart) / 1000).toFixed(2);
-    $('statSize').textContent = '2.69 MB · ' + elapsed + 's';
+    fetch(MODEL_URL, { method: 'HEAD' })
+      .then((r) => Number(r.headers.get('content-length') || 0))
+      .then((bytes) => {
+        $('statSize').textContent = bytes ? (bytes / 1024 / 1024).toFixed(2) + ' MB · ' + elapsed + 's' : 'GLB · ' + elapsed + 's';
+      })
+      .catch(() => { $('statSize').textContent = 'GLB · ' + elapsed + 's'; });
     renderNodeList();
     fitView('normal');
 

@@ -2,14 +2,15 @@
 
 ## 1. 模型来源与轻量化处理
 - 源文件：`制冷机房凯航模型终版【凯航】.glb`（草图大师 / SketchUp 导出，SimLab GLTF 生成器，glTF 2.0，24.83 MB）
-- 仓库文件：`models/chiller-room-kaihang.glb` — **2.69 MB**（较原版减少 89%）
+- 仓库文件：`models/chiller-room-kaihang.glb` — **2.76 MB（2,761,536 字节）**（较原版减少 89%，含全模型唯一化命名）
 - 处理管线（glTF-Transform 4.5.1，无减面、外观不变）：
   1. 无损移除 68 个材质上 Three.js r160 不支持的 `KHR_materials_pbrSpecularGlossiness` 扩展（保留等价 `pbrMetallicRoughness` 颜色与贴图）
   2. `dedup`：合并重复 accessor / mesh / 材质 / 纹理，提高 GPU 实例化复用
   3. `weld`：焊接重合顶点，消除 CAD 导出中的重复顶点
   4. `quantize`：开启 `KHR_mesh_quantization`，POSITION/NORMAL 等由 float32 降为 16/8 位归一化整数（精度足以保持视觉一致）
   5. `draco`：开启 `KHR_draco_mesh_compression`，对几何做无损压缩
-- 压缩后规模：3347 个节点、1518 个网格、2,102,563 三角面（原 2,102,715，仅去除 152 个退化面）、67 材质、13 纹理；包围尺寸 16.6 × 8.3 × 39.2 m 不变
+- 压缩后规模：3346 个节点、1518 个网格、2,102,563 三角面（原 2,102,715，仅去除 152 个退化面）、67 材质、13 纹理；包围尺寸 16.6 × 8.3 × 39.2 m 不变
+- 全模型节点唯一化命名：3346 个节点名称互不重复，主设备与部件采用「所属设备_原部件名_序号」层级命名，完整对照见 `设备节点命名映射.csv`
 - 解码器：`web/vendor/draco/gltf/` 本地化 Draco WASM 解码器（首次约 246 KB，浏览器缓存后不再请求），`DRACOLoader` 已接入 `GLTFLoader`
 - 本地实测：模型加载 + 解码 + 首帧渲染约 0.11–1 s，原 24.8 MB 版本需数十秒
 
@@ -28,7 +29,24 @@
 | 点击拾取 | 显示构件名称、层级路径、材质、三角面数、包围尺寸、中心坐标 |
 | 高亮 | 用蓝色包围盒标出选中构件；支持单构件改色 |
 
-## 4. 外部数据接口 `window.RS_GLB`
+## 4. 设备唯一名称清单（MQTT / OPC 数据映射用）
+
+| 设备名称 | 原始节点名 | 子网格数 | 说明 |
+|---|---|---|---|
+| `冷却塔1` | `组件#29` | 272 | 画面左后方冷却塔 |
+| `冷却塔2` | `组件#29_1` | 272 | 画面右后方冷却塔 |
+| `冷水机组1` | `组件#21` | 132 | 画面中偏右下卧式机组 |
+| `冷水机组2` | `组件#21_1` | 132 | 画面中偏左上卧式机组 |
+| `冷却水泵1` | `组件#28` | 17 | 绿色管排下方左起第 1 台 |
+| `冷却水泵2` | `组件#28_1` | 17 | 绿色管排下方第 2 台 |
+| `冷却水泵3` | `组件#28_1` | 17 | 绿色管排下方第 3 台 |
+| `冷冻水泵1` | `组件#36` | 17 | 蓝色管排下方左起第 1 台 |
+| `冷冻水泵2` | `组件#36_1` | 17 | 蓝色管排下方第 2 台 |
+| `冷冻水泵3` | `组件#36_1` | 17 | 蓝色管排下方第 3 台 |
+
+其余节点按「所属设备_原部件名_0001」或「原部件名_辅助NN」唯一命名，完整 3346 条对照见 `设备节点命名映射.csv`。
+
+## 5. 外部数据接口 `window.RS_GLB`
 
 ```js
 // 等待模型就绪
@@ -36,19 +54,19 @@ RS_GLB.on('ready', stats => console.log('模型已加载', stats));
 
 // 查询
 RS_GLB.getStats();
-RS_GLB.findByName('冷却');          // 返回匹配节点名数组
-RS_GLB.findByNameExact('组件#10');  // 返回 THREE.Object3D
+RS_GLB.findByName('冷却');             // 返回匹配节点名数组
+RS_GLB.findByNameExact('冷却水泵1');   // 返回 THREE.Object3D（唯一命中）
 RS_GLB.getSelected();
 
 // 聚焦与高亮
-RS_GLB.focusByName('组件#10');
-RS_GLB.highlightByName('组件#10');
+RS_GLB.focusByName('冷水机组1');
+RS_GLB.highlightByName('冷水机组1');
 
 // 按节点名绑定运行状态（克隆材质，不影响其他共享该材质的构件）
-RS_GLB.setNodeColor('组件#10', '#19a974'); // 运行：绿
-RS_GLB.setNodeColor('组件#10', '#e5484d'); // 故障：红
-RS_GLB.setNodeColor('组件#10', '#8a97a6'); // 停止：灰
-RS_GLB.setNodeColor('组件#10', null);      // 还原原材质
+RS_GLB.setNodeColor('冷却水泵1', '#19a974'); // 运行：绿
+RS_GLB.setNodeColor('冷却水泵1', '#e5484d'); // 故障：红
+RS_GLB.setNodeColor('冷却水泵1', '#8a97a6'); // 停止：灰
+RS_GLB.setNodeColor('冷却水泵1', null);      // 还原原材质
 
 // 视角与事件
 RS_GLB.setView('top');
@@ -56,12 +74,12 @@ RS_GLB.setWireframe(true);
 RS_GLB.on('select', d => console.log(d.name, d.tris));
 ```
 
-对接 KEPServerEX / WinCC 时，把 OPC UA 变量标签与草图大师组件名做映射，WebSocket 收到数据后调用 `RS_GLB.setNodeColor(name, color)` 即可实现设备状态联动。
+对接 KEPServerEX / WinCC / MQTT 时，把 OPC UA 标签或 MQTT Topic 与上述唯一设备名做映射，收到数据后调用 `RS_GLB.setNodeColor(name, color)` 即可精准实现单台设备状态联动。
 
-## 5. 旧版保留
+## 6. 旧版保留
 - `legacy/index.html`：原离线单文件版（13.3 MB），双击离线可用，含 `window.RS` 的 35 台设备、总管仪表、支管流量、压差旁通阀等完整接口
 - `web/` + `使用说明.md`：原 Blender 重建版源码与说明
 
-## 6. 版本与来源
+## 7. 版本与来源
 - Three.js r160（`mrdoob/three.js`）：`three.module.js`、`OrbitControls.js`、`GLTFLoader.js`、`DRACOLoader.js`、`BufferGeometryUtils.js`、`RoomEnvironment.js` 及 Draco WASM 解码器均已本地化于 `web/vendor/`，离线可用
 - 轻量化工具：`@gltf-transform/cli` 4.5.1 + `meshoptimizer` + `draco3dgltf`
