@@ -27,3 +27,7 @@
 - 外部接口 `window.RS_GLB`：按节点名改色 / 还原，用于对接实时运行数据
 - 已移除 r160 不支持的 `KHR_materials_pbrSpecularGlossiness` 扩展（材质原有 `pbrMetallicRoughness` 参数完全一致，无损）
 - 全模型轻量化：`dedup` → `weld` → `quantize`（KHR_mesh_quantization）→ `draco`（KHR_draco_mesh_compression），24.83 MB → 2.69 MB（−89%），3347 节点 / 1518 网格 / 2,102,563 三角面全部保留，无减面、外观不变
+
+## 授权与许可
+**禁止商用，保留所有权利。** 本仓库仅限非商业用途的学习与研究使用，未经仓库所有者 `wtuboxborg` 事先书面许可，不得将模型、源码、文档及任何衍生作品用于任何商业目的。本许可的最终解释权归仓库所有者 `wtuboxborg` 所有。完整条款见 [LICENSE](./LICENSE)。
+
