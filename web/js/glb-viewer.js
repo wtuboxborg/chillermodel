@@ -391,7 +391,7 @@ loader.load(
     fetch(MODEL_URL, { method: 'HEAD' })
       .then((r) => Number(r.headers.get('content-length') || 0))
       .then((bytes) => {
-        $('statSize').textContent = bytes ? (bytes / 1024 / 1024).toFixed(2) + ' MB · ' + elapsed + 's' : 'GLB · ' + elapsed + 's';
+        $('statSize').textContent = bytes ? (bytes / 1e6).toFixed(2) + ' MB · ' + elapsed + 's' : 'GLB · ' + elapsed + 's';
       })
       .catch(() => { $('statSize').textContent = 'GLB · ' + elapsed + 's'; });
     renderNodeList();
