@@ -18,4 +18,7 @@
 .kv b{color:var(--text);font-weight:600;text-align:right;word-break:break-all}
 #selBody .field{margin-top:10px}
 .btn.active{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.demo{border-color:#2f9e6b;color:#1e7a4f}
+.btn.demo:hover{background:#eef8f2}
+.btn.demo.active{background:#2f9e6b;border-color:#2f9e6b;color:#fff}
 .node-row .dev-name{font-size:11px}

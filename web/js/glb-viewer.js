@@ -287,6 +287,30 @@ $('btnHighlight').addEventListener('click', () => {
   setNodeColor(selected, on ? '#19a974' : null);
 });
 
+// 状态测试：为各设备随机分配 运行（绿色光环）/ 故障（红色呼吸光环），再次点击清除
+const DEMO_DEVICES = [
+  '冷却塔1', '冷却塔2', '冷水机组1', '冷水机组2',
+  '冷却水泵1', '冷却水泵2', '冷却水泵3',
+  '冷冻水泵1', '冷冻水泵2', '冷冻水泵3'
+];
+$('btnStatusDemo').addEventListener('click', () => {
+  const btn = $('btnStatusDemo');
+  const on = !btn.classList.contains('active');
+  btn.classList.toggle('active', on);
+  if (!on) {
+    DEMO_DEVICES.forEach((n) => disposeStatusHalo(n));
+    return;
+  }
+  let running = 0, fault = 0;
+  DEMO_DEVICES.forEach((n) => {
+    const isFault = Math.random() < 0.3; // 约 30% 概率故障
+    if (setDeviceStatus(n, isFault ? 'fault' : 'running')) {
+      isFault ? fault++ : running++;
+    }
+  });
+  console.info(`[状态测试] 运行 ${running} 台 · 故障 ${fault} 台`);
+});
+
 window.addEventListener('resize', () => {
   const w = host.clientWidth, h = host.clientHeight;
   camera.aspect = w / h;
