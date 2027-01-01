@@ -294,10 +294,130 @@ window.addEventListener('resize', () => {
   renderer.setSize(w, h);
 });
 
+// ===== 设备状态光环：运行 = 绿色常亮，故障 = 红色呼吸 =====
+const STATUS_COLORS = { running: '#35d461', fault: '#ff4d4f' };
+const STATUS_SYNONYMS = {
+  running: ['running', 'run', 'on', 'normal', 'start', '运行', '运行中', '正常', '开启'],
+  fault: ['fault', 'error', 'alarm', 'warning', '故障', '报警', '告警', '异常'],
+  clear: ['off', 'stop', 'clear', 'none', '停机', '停止', '清除', '复位', 'null']
+};
+let statusClock = null;
+const statusHalos = new Map(); // 设备名 -> { group, soft, outer, inner, status, r }
+
+function statusTexture(hex) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const col = new THREE.Color(hex);
+  const rgb = `${Math.round(col.r * 255)},${Math.round(col.g * 255)},${Math.round(col.b * 255)}`;
+  const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0.0, 'rgba(0,0,0,0)');
+  grad.addColorStop(0.55, `rgba(${rgb},0.35)`);
+  grad.addColorStop(0.8, `rgba(${rgb},0.18)`);
+  grad.addColorStop(1.0, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function disposeStatusHalo(name) {
+  const h = statusHalos.get(name);
+  if (!h) return;
+  scene.remove(h.group);
+  h.group.traverse((o) => {
+    if (o.isMesh) {
+      o.geometry.dispose();
+      if (o.material.map) o.material.map.dispose();
+      o.material.dispose();
+    }
+  });
+  statusHalos.delete(name);
+}
+
+function normalizeStatus(status) {
+  const s = String(status ?? 'clear').trim().toLowerCase();
+  for (const [key, words] of Object.entries(STATUS_SYNONYMS)) {
+    if (words.includes(s)) return key;
+  }
+  return null;
+}
+
+function buildStatusHalo(name, status) {
+  const root = findByNameExact(name);
+  if (!root) return false;
+  root.updateWorldMatrix(true, true);
+  const box = new THREE.Box3().setFromObject(root);
+  if (box.isEmpty()) return false;
+  disposeStatusHalo(name);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const r = Math.max(size.x, size.z) * 0.75;
+  const y = box.min.y + 0.04;
+  const hex = STATUS_COLORS[status];
+
+  const group = new THREE.Group();
+  const soft = new THREE.Mesh(
+    new THREE.PlaneGeometry(r * 4.4, r * 4.4),
+    new THREE.MeshBasicMaterial({ map: statusTexture(hex), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
+  );
+  soft.rotation.x = -Math.PI / 2;
+  soft.position.set(center.x, y, center.z);
+  soft.renderOrder = 10;
+  const outer = new THREE.Mesh(
+    new THREE.RingGeometry(r * 1.18, r * 1.34, 96),
+    new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
+  );
+  outer.rotation.x = -Math.PI / 2;
+  outer.position.set(center.x, y + 0.01, center.z);
+  outer.renderOrder = 11;
+  const inner = new THREE.Mesh(
+    new THREE.RingGeometry(r * 0.72, r * 0.80, 96),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
+  );
+  inner.rotation.x = -Math.PI / 2;
+  inner.position.set(center.x, y + 0.01, center.z);
+  inner.renderOrder = 11;
+  group.add(soft, outer, inner);
+  scene.add(group);
+  statusHalos.set(name, { group, soft, outer, inner, status, r });
+  return true;
+}
+
+function updateStatusHalos(t) {
+  for (const h of statusHalos.values()) {
+    if (h.status === 'fault') {
+      // 呼吸：缩放 + 亮度起伏（约 3 秒一个周期）
+      const p = 0.62 + 0.38 * Math.sin(t * 2.0 - 1.4);
+      h.soft.scale.setScalar(1 + 0.14 * p);
+      h.soft.material.opacity = 0.4 + 0.5 * p;
+      h.outer.material.opacity = 0.4 + 0.5 * p;
+      h.inner.material.opacity = 0.3 + 0.4 * p;
+    } else {
+      // 运行：绿色常亮，内环缓慢旋转
+      h.inner.rotation.z = t * 0.6;
+    }
+  }
+}
+
+function setDeviceStatus(nameOrObj, status) {
+  const name = typeof nameOrObj === 'string' ? nameOrObj : (nameOrObj && nameOrObj.name);
+  if (!name) return false;
+  const key = normalizeStatus(status);
+  if (!key) { console.warn('[RS_GLB] 未知状态:', status, '（可用: running / fault / null）'); return false; }
+  if (key === 'clear') { disposeStatusHalo(name); return true; }
+  return buildStatusHalo(name, key);
+}
+
 function animate() {
   requestAnimationFrame(animate);
   controls.update();
   if (boxHelper) boxHelper.update();
+  if (statusHalos.size) {
+    if (!statusClock) statusClock = new THREE.Clock();
+    updateStatusHalos(statusClock.getElapsedTime());
+  }
   renderer.render(scene, camera);
 }
 animate();
@@ -313,6 +433,9 @@ window.RS_GLB = {
   highlightByName: (name) => { const o = findByNameExact(name); if (!o) return false; selectObject(o); return true; },
   setNodeColor,
   resetNodeColor: (name) => setNodeColor(name, null),
+  setDeviceStatus,
+  getDeviceStatus: (name) => statusHalos.get(name)?.status || null,
+  clearDeviceStatuses: () => { Array.from(statusHalos.keys()).forEach(disposeStatusHalo); return true; },
   setView: (mode) => {
     document.querySelectorAll('.view-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === mode));
     fitView(mode);
@@ -323,6 +446,8 @@ window.RS_GLB = {
     if (btn.classList.contains('active') !== !!on) btn.click();
   },
   on: (type, fn) => { (listeners[type] || (listeners[type] = [])).push(fn); return () => { listeners[type] = listeners[type].filter((f) => f !== fn); }; },
+  getCamera: () => camera,
+  getControls: () => controls,
   ready: false
 };
 

@@ -97,8 +97,11 @@
       <pre class="api-code">RS_GLB.findByName('冷却塔');
 RS_GLB.focusByName('冷水机组1');
 RS_GLB.setNodeColor('冷却水泵1', '#19a974');
-RS_GLB.setNodeColor('冷却水泵1', '#e5484d');
 RS_GLB.setNodeColor('冷却水泵1', null); // 还原
+// 设备状态光环：运行=绿色常亮，故障=红色呼吸
+RS_GLB.setDeviceStatus('冷却水泵1', 'running');
+RS_GLB.setDeviceStatus('冷却水泵2', 'fault');
+RS_GLB.setDeviceStatus('冷却水泵2', null); // 清除光环
 RS_GLB.setView('top');
 RS_GLB.getStats();</pre>
     </section>

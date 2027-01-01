@@ -70,13 +70,20 @@ RS_GLB.setNodeColor('冷却水泵1', '#e5484d'); // 故障：红
 RS_GLB.setNodeColor('冷却水泵1', '#8a97a6'); // 停止：灰
 RS_GLB.setNodeColor('冷却水泵1', null);      // 还原原材质
 
+// 设备状态光环（设备底部，双环柔光样式，自动贴合底座尺寸）
+RS_GLB.setDeviceStatus('冷却水泵1', 'running'); // 运行：绿色常亮光环，内环缓慢旋转
+RS_GLB.setDeviceStatus('冷却水泵2', 'fault');   // 故障：红色呼吸光环（缩放+亮度约 3 秒周期起伏）
+RS_GLB.setDeviceStatus('冷却水泵2', null);      // 清除光环（也接受 'off' / '停止' / '清除'）
+RS_GLB.getDeviceStatus('冷却水泵1');            // 查询当前光环状态
+RS_GLB.clearDeviceStatuses();                   // 清除全部光环
+
 // 视角与事件
 RS_GLB.setView('top');
 RS_GLB.setWireframe(true);
 RS_GLB.on('select', d => console.log(d.name, d.tris));
 ```
 
-对接 KEPServerEX / WinCC / MQTT 时，把 OPC UA 标签或 MQTT Topic 与上述唯一设备名做映射，收到数据后调用 `RS_GLB.setNodeColor(name, color)` 即可精准实现单台设备状态联动。
+对接 KEPServerEX / WinCC / MQTT 时，把 OPC UA 标签或 MQTT Topic 与上述唯一设备名做映射，收到数据后调用 `RS_GLB.setDeviceStatus(name, 'running' | 'fault' | null)` 即可实现设备底部的绿/红状态光环联动；如需同时给设备本体改色可再调用 `RS_GLB.setNodeColor(name, color)`。
 
 ## 6. 旧版保留
 - `legacy/index.html`：原离线单文件版（13.3 MB），双击离线可用，含 `window.RS` 的 35 台设备、总管仪表、支管流量、压差旁通阀等完整接口
